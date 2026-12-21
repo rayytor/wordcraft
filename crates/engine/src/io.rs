@@ -176,6 +176,7 @@ pub fn open_bytes(name: &str, bytes: &[u8]) -> Result<Document, String> {
 /// Open a Word 97-2003 binary file, decrypting it with `password` when it is password-protected
 /// (XOR, RC4, RC4 CryptoAPI). The errors for a missing or wrong password are the same texts the
 /// `.docx` reader gives, so [`needs_password`] and [`wrong_password`] recognise them.
+#[cfg(feature = "legacy-doc")]
 fn open_binary_doc(bytes: &[u8], password: Option<&str>) -> Result<(Document, bool), String> {
     use wordcraft_docbin::DocbinError;
     let encrypted = wordcraft_docbin::is_encrypted(bytes);
@@ -185,6 +186,15 @@ fn open_binary_doc(bytes: &[u8], password: Option<&str>) -> Result<(Document, bo
         Err(DocbinError::WrongPassword) => Err(wordcraft_docx::WRONG_PASSWORD.to_string()),
         Err(e) => Err(e.to_string()),
     }
+}
+
+/// What opening a Word 97-2003 file says in a build without its reader (feature `legacy-doc`).
+#[cfg(not(feature = "legacy-doc"))]
+pub(crate) const NO_LEGACY_DOC: &str = "Word 97-2003 files (.doc, .dot) can't be opened by this program";
+
+#[cfg(not(feature = "legacy-doc"))]
+fn open_binary_doc(_: &[u8], _: Option<&str>) -> Result<(Document, bool), String> {
+    Err(NO_LEGACY_DOC.to_string())
 }
 
 /// [`open_bytes`] for a file that may be password-protected: a Word document encrypted with a

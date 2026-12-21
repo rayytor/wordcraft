@@ -68,6 +68,8 @@ fn doc_extension_dispatches_to_docbin() {
     }
 }
 
+// The Word 97-2003 reader is a switch of this branch (feature `legacy-doc`).
+#[cfg(feature = "legacy-doc")]
 #[test]
 fn encrypted_doc_asks_for_a_password_and_rejects_a_wrong_one() {
     // #1079: a Word 97-2003 file with the encryption flag and an RC4 header whose verifier does

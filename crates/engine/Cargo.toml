@@ -13,6 +13,14 @@ workspace = true
 # ever makes receipt classification fail closed. Never enable this for a production build; the
 # UI's dev-dependencies enable it for its tests.
 test-support = []
+# Dokuman's switches (branch `dokuman`); both are on by default, so every other crate of this
+# workspace builds as before. A program that turns them off (`default-features = false`) gets an
+# engine with no networking code and without the Word 97-2003 reader.
+default = ["language-pack-download", "legacy-doc"]
+# Fetching language packs from the suite's font store (brings the HTTP and TLS crates).
+language-pack-download = ["dep:craft-font-store", "dep:craft-font-catalog"]
+# Opening Word 97-2003 `.doc` and `.dot` files.
+legacy-doc = ["dep:wordcraft-docbin"]
 
 [dependencies]
 craft-mime.workspace = true
@@ -25,7 +33,7 @@ wordcraft-layout = { workspace = true }
 wordcraft-render = { workspace = true }
 wordcraft-proof = { workspace = true }
 wordcraft-docx = { workspace = true }
-wordcraft-docbin = { workspace = true }
+wordcraft-docbin = { workspace = true, optional = true }
 wordcraft-pdf = { workspace = true }
 wordcraft-formats = { workspace = true }
 serde = { workspace = true }
@@ -45,8 +53,8 @@ js-sys = "0.3"
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 getrandom = { workspace = true }
 # Language packs (CP4.3): downloaded, verified and unpacked by the suite's font store.
-craft-font-store = { workspace = true }
-craft-font-catalog = { workspace = true }
+craft-font-store = { workspace = true, optional = true }
+craft-font-catalog = { workspace = true, optional = true }
 # The local time zone's offset for Insert ▸ Date & Time and date fields (#1707); the web asks the browser's Date.
 chrono = { workspace = true, features = ["clock"] }
 
