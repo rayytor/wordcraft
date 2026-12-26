@@ -9,7 +9,7 @@ description = "WordCraft rasteriser: pages and thumbnails from the layout displa
 workspace = true
 
 [dependencies]
-wordcraft-geom = { workspace = true, features = ["image"] }
+wordcraft-geom = { workspace = true, features = ["image-basic"] }
 wordcraft-doc = { workspace = true }
 wordcraft-fonts = { workspace = true }
 wordcraft-layout = { workspace = true }
@@ -20,3 +20,6 @@ log = { workspace = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 vello_cpu = { workspace = true, features = ["multithreading"] }
+
+[dev-dependencies]
+wordcraft-geom = { workspace = true, features = ["image"] }

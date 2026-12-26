@@ -52,6 +52,7 @@ pub mod table;
 pub mod wordart;
 pub mod work;
 pub mod wrap;
+#[cfg(feature = "zip-guard")]
 pub mod zip_guard;
 
 use std::collections::BTreeMap;

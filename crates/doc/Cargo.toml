@@ -13,12 +13,14 @@ workspace = true
 # `zip_guard::zip64_entry_count_sample`) and the step count of
 # `work::count`; turned on only as a dev-dependency, so never built into
 # the app.
-test-support = ["craft-zip/test-support"]
+test-support = ["zip-guard", "craft-zip/test-support"]
+# Dokuman's switch (branch `dokuman`): the ZIP entry-count check, for the crates that read packages.
+zip-guard = ["dep:craft-zip"]
 
 [dependencies]
 craft-codepage = { workspace = true }
 wordcraft-geom = { workspace = true }
-craft-zip = { workspace = true }
+craft-zip = { workspace = true, optional = true }
 base64 = { workspace = true }
 log = { workspace = true }
 serde = { workspace = true }

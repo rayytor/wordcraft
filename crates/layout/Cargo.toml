@@ -9,7 +9,7 @@ description = "WordCraft layout: shaping, line breaking, tabs, lists, tables, pa
 workspace = true
 
 [dependencies]
-wordcraft-geom = { workspace = true, features = ["image"] }
+wordcraft-geom = { workspace = true, features = ["image-basic"] }
 wordcraft-doc = { workspace = true }
 wordcraft-fonts = { workspace = true }
 wordcraft-proof = { workspace = true }
@@ -24,6 +24,7 @@ image = { workspace = true }
 log = { workspace = true }
 
 [dev-dependencies]
+wordcraft-geom = { workspace = true, features = ["image"] }
 wordcraft-doc = { workspace = true, features = ["test-support"] }
 wordcraft-fonts = { workspace = true, features = ["test-support"] }
 

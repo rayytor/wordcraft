@@ -155,25 +155,7 @@ pub fn decode_font_file(bytes: &[u8]) -> Result<Vec<u8>, UserFontError> {
     }
     let decoded = match sniff(bytes).ok_or(UserFontError::NotAFont)? {
         FontFormat::TrueType | FontFormat::OpenType | FontFormat::Collection => return Ok(bytes.to_vec()),
-        FontFormat::Woff => {
-            check_woff1_size(bytes)?;
-            unwrap_web_font(|| wuff::decompress_woff1(bytes))?
-        }
-        FontFormat::Woff2 => {
-            check_woff2_collection(bytes)?;
-            let mut too_many_points = false;
-            let unwrapped = unwrap_web_font(|| {
-                wuff::decompress_woff2_with_custom_brotli(bytes, &mut |data, size| {
-                    let stream = unbrotli(data, size)?;
-                    too_many_points = !woff2_points_fit(bytes, &stream);
-                    if too_many_points { Err(TOO_MANY_POINTS.into()) } else { Ok(stream) }
-                })
-            });
-            if too_many_points {
-                return Err(UserFontError::BadWebFont(TOO_MANY_POINTS.into()));
-            }
-            unwrapped?
-        }
+        web => decode_web_font(bytes, web)?,
     };
     if decoded.len() > MAX_DECODED_BYTES {
         return Err(UserFontError::TooLarge { bytes: decoded.len() });
@@ -184,6 +166,35 @@ pub fn decode_font_file(bytes: &[u8]) -> Result<Vec<u8>, UserFontError> {
     }
 }
 
+/// Without the `web-fonts` feature no web font is unwrapped.
+#[cfg(not(feature = "web-fonts"))]
+fn decode_web_font(_bytes: &[u8], _format: FontFormat) -> Result<Vec<u8>, UserFontError> {
+    Err(UserFontError::BadWebFont("this program doesn't read web fonts".into()))
+}
+
+/// The font in a WOFF or WOFF2 file.
+#[cfg(feature = "web-fonts")]
+fn decode_web_font(bytes: &[u8], format: FontFormat) -> Result<Vec<u8>, UserFontError> {
+    if format == FontFormat::Woff {
+        check_woff1_size(bytes)?;
+        return unwrap_web_font(|| wuff::decompress_woff1(bytes));
+    }
+    check_woff2_collection(bytes)?;
+    let mut too_many_points = false;
+    let unwrapped = unwrap_web_font(|| {
+        wuff::decompress_woff2_with_custom_brotli(bytes, &mut |data, size| {
+            let stream = unbrotli(data, size)?;
+            too_many_points = !woff2_points_fit(bytes, &stream);
+            if too_many_points { Err(TOO_MANY_POINTS.into()) } else { Ok(stream) }
+        })
+    });
+    if too_many_points {
+        return Err(UserFontError::BadWebFont(TOO_MANY_POINTS.into()));
+    }
+    unwrapped
+}
+
+#[cfg(feature = "web-fonts")]
 /// WOFF 1.0: the font its table directory describes must fit [`MAX_DECODED_BYTES`]. The decoder
 /// sizes each table's buffer from the directory's `origLength` before inflating it (#3703).
 /// A short header or directory is left to the decoder to report.
@@ -202,9 +213,11 @@ fn check_woff1_size(bytes: &[u8]) -> Result<(), UserFontError> {
     Ok(())
 }
 
+#[cfg(feature = "web-fonts")]
 /// Why a WOFF2 file whose glyph has more points than a glyph may is refused.
 const TOO_MANY_POINTS: &str = "a glyph has more than 65536 points";
 
+#[cfg(feature = "web-fonts")]
 /// WOFF2's brotli stream, which must decompress to exactly `size` bytes (the decoder has checked
 /// `size` against its own cap and the compression ratio).
 fn unbrotli(data: &[u8], size: usize) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
@@ -217,6 +230,7 @@ fn unbrotli(data: &[u8], size: usize) -> Result<Vec<u8>, Box<dyn std::error::Err
     Ok(out)
 }
 
+#[cfg(feature = "web-fonts")]
 /// Does every glyph in the WOFF2 file's transformed `glyf` tables have at most 65536 points, as
 /// the decoder requires? It allocates a glyph's points from its counts before checking them, so a
 /// small file could claim gigabytes (#3703). `stream` is the decompressed table data; anything
@@ -225,6 +239,7 @@ fn woff2_points_fit(file: &[u8], stream: &[u8]) -> bool {
     woff2_transformed_glyf(file, stream).is_some_and(|tables| tables.iter().all(|t| glyf_points_fit(t).unwrap_or(false)))
 }
 
+#[cfg(feature = "web-fonts")]
 /// The transformed `glyf` tables in `stream`, found from the WOFF2 table directory in `file`
 /// (tables follow each other in directory order).
 fn woff2_transformed_glyf<'a>(file: &[u8], stream: &'a [u8]) -> Option<Vec<&'a [u8]>> {
@@ -240,6 +255,7 @@ fn woff2_transformed_glyf<'a>(file: &[u8], stream: &'a [u8]) -> Option<Vec<&'a [
     Some(glyf)
 }
 
+#[cfg(feature = "web-fonts")]
 /// A WOFF2 table directory entry: whether it is a transformed `glyf` table, and its length in
 /// the decompressed stream.
 struct Woff2Table {
@@ -247,6 +263,7 @@ struct Woff2Table {
     len: usize,
 }
 
+#[cfg(feature = "web-fonts")]
 /// The WOFF2 table directory in `file`, and where it ends (the collection directory follows).
 fn woff2_directory(file: &[u8]) -> Option<(Vec<Woff2Table>, usize)> {
     let tables = u16::from_be_bytes(file.get(12..14)?.try_into().ok()?);
@@ -271,6 +288,7 @@ fn woff2_directory(file: &[u8]) -> Option<(Vec<Woff2Table>, usize)> {
     Some((out, at))
 }
 
+#[cfg(feature = "web-fonts")]
 /// Largest table directories a WOFF2 collection may rebuild, in bytes. Each font's directory is
 /// 16 bytes per table it lists, while the file spends as little as one byte per listed table, so
 /// a collection listing the same tables over and over rebuilt hundreds of megabytes of
@@ -278,9 +296,11 @@ fn woff2_directory(file: &[u8]) -> Option<(Vec<Woff2Table>, usize)> {
 /// checked. Real collections need kilobytes.
 const MAX_WOFF2_COLLECTION_HEADER: usize = 16 << 20;
 
+#[cfg(feature = "web-fonts")]
 /// Why a WOFF2 collection whose directories are too large, or list a table twice, is refused.
 const BAD_COLLECTION: &str = "the collection's font directories are too large or list a table twice";
 
+#[cfg(feature = "web-fonts")]
 /// WOFF2 collections: the table directories the decoder rebuilds for its fonts must fit
 /// [`MAX_WOFF2_COLLECTION_HEADER`], and no font may list a table twice (OpenType allows one
 /// table per tag in a font). Checked before decoding, since the decoder builds them before it
@@ -295,6 +315,7 @@ fn check_woff2_collection(file: &[u8]) -> Result<(), UserFontError> {
     }
 }
 
+#[cfg(feature = "web-fonts")]
 /// Do the collection's rebuilt table directories fit, with no table listed twice in one font?
 /// None when the directories don't parse.
 fn woff2_collection_fits(file: &[u8]) -> Option<bool> {
@@ -329,6 +350,7 @@ fn woff2_collection_fits(file: &[u8]) -> Option<bool> {
     Some(true)
 }
 
+#[cfg(feature = "web-fonts")]
 /// WOFF2's 255UInt16.
 fn read_255_u16(b: &[u8], at: &mut usize) -> Option<usize> {
     let mut byte = || {
@@ -343,6 +365,7 @@ fn read_255_u16(b: &[u8], at: &mut usize) -> Option<usize> {
     })
 }
 
+#[cfg(feature = "web-fonts")]
 /// WOFF2's UIntBase128.
 fn base128(b: &[u8], at: &mut usize) -> Option<usize> {
     let mut v: u32 = 0;
@@ -360,6 +383,7 @@ fn base128(b: &[u8], at: &mut usize) -> Option<usize> {
     None
 }
 
+#[cfg(feature = "web-fonts")]
 /// Does every glyph of the transformed `glyf` table `t` have at most 65536 points?
 fn glyf_points_fit(t: &[u8]) -> Option<bool> {
     let u32_at = |at: usize| t.get(at..at + 4).and_then(|b| b.try_into().ok()).map(u32::from_be_bytes).map(|v| v as usize);
@@ -383,6 +407,7 @@ fn glyf_points_fit(t: &[u8]) -> Option<bool> {
     Some(true)
 }
 
+#[cfg(feature = "web-fonts")]
 /// Run a WOFF/WOFF2 decoder. The decoder checks its input, but it is third-party code reading
 /// hostile bytes: a panic in it is caught (native) and reported as a damaged file.
 fn unwrap_web_font(decode: impl FnOnce() -> Result<Vec<u8>, wuff::WuffErr>) -> Result<Vec<u8>, UserFontError> {

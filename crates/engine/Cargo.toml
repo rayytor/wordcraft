@@ -27,8 +27,8 @@ craft-mime.workspace = true
 craft-keymap.workspace = true
 craft-codepage.workspace = true
 wordcraft-geom = { workspace = true, features = ["image"] }
-wordcraft-doc = { workspace = true }
-wordcraft-fonts = { workspace = true }
+wordcraft-doc = { workspace = true, features = ["zip-guard"] }
+wordcraft-fonts = { workspace = true, features = ["web-fonts"] }
 wordcraft-layout = { workspace = true }
 wordcraft-render = { workspace = true }
 wordcraft-proof = { workspace = true }

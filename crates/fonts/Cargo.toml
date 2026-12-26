@@ -11,13 +11,15 @@ workspace = true
 [features]
 # Opt-in test harness support; enabling this alone never changes the application database.
 test-support = []
+# Dokuman's switch (branch `dokuman`): unwrapping WOFF and WOFF2 files a user installs.
+web-fonts = ["dep:wuff", "dep:brotli-decompressor"]
 
 [dependencies]
 kurbo = { workspace = true }
 skrifa = { workspace = true }
 harfrust = { workspace = true }
-wuff = { workspace = true }
-brotli-decompressor = { workspace = true }
+wuff = { workspace = true, optional = true }
+brotli-decompressor = { workspace = true, optional = true }
 unicode-bidi = { workspace = true }
 unicode-script = { workspace = true }
 log = { workspace = true }

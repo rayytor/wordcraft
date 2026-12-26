@@ -9,6 +9,9 @@ use serde::{Deserialize, Serialize};
 
 #[cfg(feature = "image")]
 pub mod picture;
+#[cfg(all(feature = "image-basic", not(feature = "image")))]
+#[path = "picture_basic.rs"]
+pub mod picture;
 mod region;
 pub use region::Region;
 mod pixels;
